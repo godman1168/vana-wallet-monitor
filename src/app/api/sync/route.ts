@@ -4,11 +4,14 @@ import { getBalance, getTransactions } from '@/lib/blockchain';
 import { sendWarningAlert, sendErrorAlert } from '@/lib/telegram';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300; // 5 minutes max for Vercel Pro
+export const maxDuration = 300;
 
 export async function GET() {
     try {
-        // Get all active wallets
+        if (!supabaseAdmin) {
+            return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+        }
+
         const { data: wallets, error } = await supabaseAdmin
             .from('wallets')
             .select('*')
@@ -18,20 +21,16 @@ export async function GET() {
 
         const results = [];
         const warnings = [];
-        const errors = [];
+        const errors: { wallet: string; error: string }[] = [];
         const now = new Date();
 
         for (const wallet of wallets || []) {
             try {
-                // Fetch balance from blockchain
                 const balance = await getBalance(wallet.address);
-
-                // Fetch recent transactions
                 const transactions = await getTransactions(wallet.address);
                 const lastTx = transactions.length > 0 ? transactions[0] : null;
                 const lastTxAt = lastTx ? new Date(lastTx.timestamp * 1000).toISOString() : wallet.last_tx_at;
 
-                // Update wallet in database
                 await supabaseAdmin
                     .from('wallets')
                     .update({
@@ -41,7 +40,6 @@ export async function GET() {
                     })
                     .eq('id', wallet.id);
 
-                // Save to history
                 await supabaseAdmin
                     .from('balance_history')
                     .insert({
@@ -51,7 +49,6 @@ export async function GET() {
                         tx_amount: lastTx?.value || null,
                     });
 
-                // Check for warning (no TX in 1+ hour)
                 if (lastTxAt) {
                     const lastTxTime = new Date(lastTxAt);
                     const hoursSinceLastTx = (now.getTime() - lastTxTime.getTime()) / (1000 * 60 * 60);
@@ -85,11 +82,9 @@ export async function GET() {
                 });
             }
 
-            // Small delay to avoid rate limiting
             await new Promise(resolve => setTimeout(resolve, 500));
         }
 
-        // Send Telegram warnings (batch to avoid spam)
         if (warnings.length > 0) {
             const warningMessage = warnings.map(w =>
                 `• ${w.wallet}: ${w.hours} jam tanpa TX`
@@ -101,8 +96,7 @@ export async function GET() {
             );
         }
 
-        // Send error alerts
-        for (const err of errors.slice(0, 3)) { // Limit to 3 to avoid spam
+        for (const err of errors.slice(0, 3)) {
             await sendErrorAlert(err.wallet, err.error);
         }
 

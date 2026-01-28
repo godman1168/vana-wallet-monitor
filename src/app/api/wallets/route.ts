@@ -4,6 +4,10 @@ import { supabaseAdmin, Wallet } from '@/lib/supabase';
 // GET - List all wallets
 export async function GET() {
     try {
+        if (!supabaseAdmin) {
+            return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+        }
+
         const { data: wallets, error } = await supabaseAdmin
             .from('wallets')
             .select('*')
@@ -21,6 +25,10 @@ export async function GET() {
 // POST - Add new wallet
 export async function POST(request: NextRequest) {
     try {
+        if (!supabaseAdmin) {
+            return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+        }
+
         const body = await request.json();
         const { name, address } = body;
 
@@ -28,7 +36,6 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ success: false, error: 'Name and address required' }, { status: 400 });
         }
 
-        // Validate address format
         if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
             return NextResponse.json({ success: false, error: 'Invalid wallet address format' }, { status: 400 });
         }
@@ -61,6 +68,10 @@ export async function POST(request: NextRequest) {
 // PUT - Update wallet
 export async function PUT(request: NextRequest) {
     try {
+        if (!supabaseAdmin) {
+            return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+        }
+
         const body = await request.json();
         const { id, name, address, is_active } = body;
 
@@ -92,6 +103,10 @@ export async function PUT(request: NextRequest) {
 // DELETE - Remove wallet
 export async function DELETE(request: NextRequest) {
     try {
+        if (!supabaseAdmin) {
+            return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+        }
+
         const { searchParams } = new URL(request.url);
         const id = searchParams.get('id');
 

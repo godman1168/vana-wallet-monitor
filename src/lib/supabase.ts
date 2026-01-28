@@ -1,15 +1,28 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey;
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+// Create clients only if URL is available (skip during build)
+const createSupabaseClient = (): SupabaseClient | null => {
+    if (!supabaseUrl || !supabaseAnonKey) {
+        console.warn('Supabase credentials not found, skipping client creation');
+        return null;
+    }
+    return createClient(supabaseUrl, supabaseAnonKey);
+};
 
-// Server-side client with service role key
-export const supabaseAdmin = createClient(
-    supabaseUrl,
-    process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey
-);
+const createSupabaseAdminClient = (): SupabaseClient | null => {
+    if (!supabaseUrl || !supabaseServiceKey) {
+        console.warn('Supabase credentials not found, skipping admin client creation');
+        return null;
+    }
+    return createClient(supabaseUrl, supabaseServiceKey);
+};
+
+export const supabase = createSupabaseClient();
+export const supabaseAdmin = createSupabaseAdminClient();
 
 // Types
 export interface Wallet {

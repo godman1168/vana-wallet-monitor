@@ -1,88 +1,60 @@
 "use client";
 
 import { Wallet } from "@/lib/supabase";
-import { AlertTriangle, ExternalLink, Clock } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
 
 interface WalletCardProps {
     wallet: Wallet;
 }
 
-function formatTimeAgo(dateString: string | null): string {
-    if (!dateString) return "Never";
-
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    return `${diffDays}d ago`;
+function getWarningLevel(lastTxAt: string | null): "ok" | "warn" | "danger" {
+    if (!lastTxAt) return "danger";
+    const hours = (Date.now() - new Date(lastTxAt).getTime()) / 3600000;
+    if (hours > 2) return "danger";
+    if (hours > 1) return "warn";
+    return "ok";
 }
 
-function getWarningLevel(lastTxAt: string | null): "none" | "warning" | "danger" {
-    if (!lastTxAt) return "danger";
-
-    const date = new Date(lastTxAt);
-    const now = new Date();
-    const diffHours = (now.getTime() - date.getTime()) / 3600000;
-
-    if (diffHours > 2) return "danger";
-    if (diffHours > 1) return "warning";
-    return "none";
+function formatTime(dateString: string | null): string {
+    if (!dateString) return "-";
+    const mins = Math.floor((Date.now() - new Date(dateString).getTime()) / 60000);
+    if (mins < 60) return `${mins}m`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h`;
+    return `${Math.floor(hours / 24)}d`;
 }
 
 export function WalletCard({ wallet }: WalletCardProps) {
-    const warningLevel = getWarningLevel(wallet.last_tx_at);
-    const shortAddress = `${wallet.address.slice(0, 8)}...${wallet.address.slice(-6)}`;
+    const level = getWarningLevel(wallet.last_tx_at);
+
+    const colors = {
+        ok: "border-zinc-700 bg-zinc-900",
+        warn: "border-amber-500/50 bg-amber-950/30",
+        danger: "border-red-500/50 bg-red-950/30",
+    };
+
+    const textColors = {
+        ok: "text-cyan-400",
+        warn: "text-amber-400",
+        danger: "text-red-400",
+    };
 
     return (
         <Link href={`/wallet/${wallet.id}`}>
-            <div
-                className={`p-4 rounded-xl border transition-all hover:scale-[1.02] cursor-pointer ${warningLevel === "danger"
-                        ? "border-red-500 bg-red-500/10 dark:bg-red-900/20"
-                        : warningLevel === "warning"
-                            ? "border-yellow-500 bg-yellow-500/10 dark:bg-yellow-900/20"
-                            : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/50"
-                    }`}
-            >
-                <div className="flex justify-between items-start mb-3">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h3 className={`font-bold text-lg ${warningLevel === "danger" ? "text-red-500" :
-                                    warningLevel === "warning" ? "text-yellow-500" :
-                                        "text-emerald-500"
-                                }`}>
-                                {wallet.name}
-                            </h3>
-                            {warningLevel !== "none" && (
-                                <AlertTriangle className={`w-4 h-4 ${warningLevel === "danger" ? "text-red-500" : "text-yellow-500"
-                                    }`} />
-                            )}
-                        </div>
-                        <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 mt-1">
-                            <span className="font-mono">{shortAddress}</span>
-                            <ExternalLink className="w-3 h-3" />
-                        </div>
+            <div className={`p-3 rounded-lg border ${colors[level]} hover:opacity-80 transition-opacity cursor-pointer`}>
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <span className={`font-bold ${textColors[level]}`}>{wallet.name}</span>
+                        {level !== "ok" && <AlertTriangle className={`w-3 h-3 ${textColors[level]}`} />}
                     </div>
-                    <div className="text-right">
-                        <div className={`font-bold text-xl ${warningLevel === "danger" ? "text-red-500" :
-                                warningLevel === "warning" ? "text-yellow-500" :
-                                    "text-emerald-400"
-                            }`}>
-                            {wallet.balance?.toFixed(4) || "0.0000"}
-                        </div>
-                        <div className="text-xs text-gray-500">VFSN</div>
-                    </div>
+                    <span className={`font-mono font-bold ${textColors[level]}`}>
+                        {wallet.balance?.toFixed(2) || "0.00"}
+                    </span>
                 </div>
-
-                <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                    <Clock className="w-3 h-3" />
-                    <span>Last TX: {formatTimeAgo(wallet.last_tx_at)}</span>
+                <div className="flex items-center justify-between mt-1 text-xs text-zinc-500">
+                    <span className="font-mono">{wallet.address.slice(0, 6)}...{wallet.address.slice(-4)}</span>
+                    <span>{formatTime(wallet.last_tx_at)} ago</span>
                 </div>
             </div>
         </Link>

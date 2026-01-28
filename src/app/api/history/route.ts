@@ -6,6 +6,10 @@ export const dynamic = 'force-dynamic';
 // Get balance history for charts
 export async function GET(request: Request) {
     try {
+        if (!supabaseAdmin) {
+            return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+        }
+
         const { searchParams } = new URL(request.url);
         const walletId = searchParams.get('wallet_id');
         const days = parseInt(searchParams.get('days') || '7');
@@ -37,6 +41,10 @@ export async function GET(request: Request) {
 // Clean old history (older than 7 days)
 export async function DELETE() {
     try {
+        if (!supabaseAdmin) {
+            return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
+        }
+
         const cutoffDate = new Date();
         cutoffDate.setDate(cutoffDate.getDate() - 7);
 
