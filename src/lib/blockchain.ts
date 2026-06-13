@@ -57,7 +57,7 @@ export async function getTransactions(address: string): Promise<Transaction[]> {
     return [];
 }
 
-interface Transaction {
+export interface Transaction {
     hash: string;
     value: number;
     timestamp: number;

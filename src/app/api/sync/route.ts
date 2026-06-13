@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { getBalance, getTransactions } from '@/lib/blockchain';
+import { getBalance, getTransactions, Transaction } from '@/lib/blockchain';
 import { sendWarningAlert, sendErrorAlert } from '@/lib/telegram';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,7 @@ export async function GET() {
             try {
                 const balance = await getBalance(wallet.address);
 
-                let transactions;
+                let transactions: Transaction[];
                 try {
                     transactions = await getTransactions(wallet.address);
                 } catch (txError) {
