@@ -110,6 +110,6 @@ export async function GET() {
 
     } catch (error) {
         console.error('Sync error:', error);
-        return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
+        return NextResponse.json({ success: false, error: 'Sync failed' }, { status: 500 });
     }
 }

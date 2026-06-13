@@ -4,15 +4,18 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
     try {
-        // Verify cron secret for security
         const authHeader = request.headers.get('authorization');
         const cronSecret = process.env.CRON_SECRET;
 
-        if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+        if (!cronSecret) {
+            console.error('CRON_SECRET environment variable is not set');
+            return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+        }
+
+        if (authHeader !== `Bearer ${cronSecret}`) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        // Call the sync endpoint
         const baseUrl = process.env.VERCEL_URL
             ? `https://${process.env.VERCEL_URL}`
             : 'http://localhost:3000';
@@ -33,6 +36,6 @@ export async function GET(request: NextRequest) {
 
     } catch (error) {
         console.error('Cron error:', error);
-        return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
+        return NextResponse.json({ success: false, error: 'Cron job failed' }, { status: 500 });
     }
 }

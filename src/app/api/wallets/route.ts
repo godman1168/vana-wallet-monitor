@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin, Wallet } from '@/lib/supabase';
+import { verifyAuth, unauthorizedResponse } from '@/lib/auth';
 
-// GET - List all wallets
+const ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
+
+// GET - List all wallets (public read is fine)
 export async function GET() {
     try {
         if (!supabaseAdmin) {
@@ -22,9 +25,11 @@ export async function GET() {
     }
 }
 
-// POST - Add new wallet
+// POST - Add new wallet (requires auth)
 export async function POST(request: NextRequest) {
     try {
+        if (!await verifyAuth(request)) return unauthorizedResponse();
+
         if (!supabaseAdmin) {
             return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
         }
@@ -36,14 +41,14 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ success: false, error: 'Name and address required' }, { status: 400 });
         }
 
-        if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+        if (!ADDRESS_REGEX.test(address)) {
             return NextResponse.json({ success: false, error: 'Invalid wallet address format' }, { status: 400 });
         }
 
         const { data: wallet, error } = await supabaseAdmin
             .from('wallets')
             .insert([{
-                name,
+                name: String(name).slice(0, 100),
                 address: address.toLowerCase(),
                 balance: 0,
                 is_active: true
@@ -65,9 +70,11 @@ export async function POST(request: NextRequest) {
     }
 }
 
-// PUT - Update wallet
+// PUT - Update wallet (requires auth)
 export async function PUT(request: NextRequest) {
     try {
+        if (!await verifyAuth(request)) return unauthorizedResponse();
+
         if (!supabaseAdmin) {
             return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
         }
@@ -79,8 +86,12 @@ export async function PUT(request: NextRequest) {
             return NextResponse.json({ success: false, error: 'Wallet ID required' }, { status: 400 });
         }
 
+        if (address !== undefined && !ADDRESS_REGEX.test(address)) {
+            return NextResponse.json({ success: false, error: 'Invalid wallet address format' }, { status: 400 });
+        }
+
         const updateData: Partial<Wallet> = {};
-        if (name !== undefined) updateData.name = name;
+        if (name !== undefined) updateData.name = String(name).slice(0, 100);
         if (address !== undefined) updateData.address = address.toLowerCase();
         if (is_active !== undefined) updateData.is_active = is_active;
 
@@ -100,9 +111,11 @@ export async function PUT(request: NextRequest) {
     }
 }
 
-// DELETE - Remove wallet
+// DELETE - Remove wallet (requires auth)
 export async function DELETE(request: NextRequest) {
     try {
+        if (!await verifyAuth(request)) return unauthorizedResponse();
+
         if (!supabaseAdmin) {
             return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
         }

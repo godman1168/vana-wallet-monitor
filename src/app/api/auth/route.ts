@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
+import { getJwtSecret } from '@/lib/auth';
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'fallback-secret');
-
-// Admin credentials (in production, store hashed password in database)
-const ADMIN_USERNAME = 'administrator';
-const ADMIN_PASSWORD_HASH = bcrypt.hashSync('G@cor123', 10);
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'administrator';
+const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || '';
 
 export async function POST(request: NextRequest) {
     try {
+        if (!ADMIN_PASSWORD_HASH) {
+            console.error('ADMIN_PASSWORD_HASH environment variable is not set');
+            return NextResponse.json({ success: false, error: 'Server misconfigured' }, { status: 500 });
+        }
+
         const body = await request.json();
         const { username, password } = body;
 
@@ -17,26 +20,23 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ success: false, error: 'Username and password required' }, { status: 400 });
         }
 
-        // Validate credentials
         if (username !== ADMIN_USERNAME || !bcrypt.compareSync(password, ADMIN_PASSWORD_HASH)) {
             return NextResponse.json({ success: false, error: 'Invalid credentials' }, { status: 401 });
         }
 
-        // Generate JWT token
         const token = await new SignJWT({ username, role: 'admin' })
             .setProtectedHeader({ alg: 'HS256' })
             .setIssuedAt()
             .setExpirationTime('24h')
-            .sign(JWT_SECRET);
+            .sign(getJwtSecret());
 
         const response = NextResponse.json({ success: true, token });
 
-        // Set cookie
         response.cookies.set('auth-token', token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict',
-            maxAge: 86400, // 24 hours
+            maxAge: 86400,
         });
 
         return response;
@@ -46,7 +46,6 @@ export async function POST(request: NextRequest) {
     }
 }
 
-// Verify token
 export async function GET(request: NextRequest) {
     try {
         const token = request.cookies.get('auth-token')?.value;
@@ -55,7 +54,7 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ success: false, authenticated: false }, { status: 401 });
         }
 
-        const { payload } = await jwtVerify(token, JWT_SECRET);
+        const { payload } = await jwtVerify(token, getJwtSecret());
 
         return NextResponse.json({
             success: true,
@@ -67,7 +66,6 @@ export async function GET(request: NextRequest) {
     }
 }
 
-// Logout
 export async function DELETE() {
     const response = NextResponse.json({ success: true });
     response.cookies.delete('auth-token');

@@ -1,10 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { verifyAuth, unauthorizedResponse } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-// Get balance history for charts
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
     try {
         if (!supabaseAdmin) {
             return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
 
         const { searchParams } = new URL(request.url);
         const walletId = searchParams.get('wallet_id');
-        const days = parseInt(searchParams.get('days') || '7');
+        const days = Math.min(Math.max(parseInt(searchParams.get('days') || '7') || 7, 1), 90);
 
         const fromDate = new Date();
         fromDate.setDate(fromDate.getDate() - days);
@@ -34,13 +34,15 @@ export async function GET(request: Request) {
         return NextResponse.json({ success: true, history });
     } catch (error) {
         console.error('History error:', error);
-        return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
+        return NextResponse.json({ success: false, error: 'Failed to fetch history' }, { status: 500 });
     }
 }
 
-// Clean old history (older than 7 days)
-export async function DELETE() {
+// Clean old history (requires auth)
+export async function DELETE(request: NextRequest) {
     try {
+        if (!await verifyAuth(request)) return unauthorizedResponse();
+
         if (!supabaseAdmin) {
             return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
         }
@@ -58,6 +60,6 @@ export async function DELETE() {
         return NextResponse.json({ success: true, message: 'Old history cleaned' });
     } catch (error) {
         console.error('History cleanup error:', error);
-        return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
+        return NextResponse.json({ success: false, error: 'Failed to clean history' }, { status: 500 });
     }
 }

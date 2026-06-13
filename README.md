@@ -39,7 +39,7 @@ npm install
 
 ### 3. Configure Environment
 
-Create `.env.local` (already included, update if needed):
+Create `.env.local`:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
@@ -47,8 +47,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 TELEGRAM_BOT_TOKEN=your-bot-token
 TELEGRAM_CHAT_ID=your-chat-id
-JWT_SECRET=your-secret
-CRON_SECRET=your-cron-secret
+JWT_SECRET=your-jwt-secret          # Required — used to sign auth tokens
+CRON_SECRET=your-cron-secret        # Required — protects the /api/cron endpoint
+ADMIN_USERNAME=your-admin-username  # Defaults to 'administrator'
+ADMIN_PASSWORD_HASH=your-bcrypt-hash # Required — generate with: npx bcryptjs hash 'YourPassword'
 ```
 
 ### 4. Run Locally
@@ -69,8 +71,8 @@ Open [http://localhost:3000](http://localhost:3000)
 ## Admin Access
 
 - URL: `/admin`
-- Username: `administrator`
-- Password: `G@cor123`
+- Set `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` environment variables
+- Generate the password hash: `node -e "console.log(require('bcryptjs').hashSync('YourPassword', 10))"`
 
 ## API Endpoints
 
