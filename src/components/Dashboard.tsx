@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Wallet } from "@/lib/supabase";
+import { calculateTotalBalance, countWarningWallets } from "@/lib/wallet-utils";
 import { WalletCard } from "./WalletCard";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { RefreshCw, Wallet as WalletIcon, Settings } from "lucide-react";
@@ -46,13 +47,9 @@ export function Dashboard() {
         return () => clearInterval(interval);
     }, []);
 
-    const totalBalance = wallets.reduce((sum, w) => sum + (w.balance || 0), 0);
+    const totalBalance = calculateTotalBalance(wallets);
     const activeCount = wallets.filter(w => w.is_active).length;
-    const warningCount = wallets.filter(w => {
-        if (!w.last_tx_at) return true;
-        const hours = (Date.now() - new Date(w.last_tx_at).getTime()) / 3600000;
-        return hours > 1;
-    }).length;
+    const warningCount = countWarningWallets(wallets);
 
     if (loading) {
         return (

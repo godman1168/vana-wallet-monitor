@@ -1,28 +1,12 @@
 "use client";
 
 import { Wallet } from "@/lib/supabase";
+import { getWarningLevel, formatRelativeTime, truncateAddress } from "@/lib/wallet-utils";
 import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
 
 interface WalletCardProps {
     wallet: Wallet;
-}
-
-function getWarningLevel(lastTxAt: string | null): "ok" | "warn" | "danger" {
-    if (!lastTxAt) return "danger";
-    const hours = (Date.now() - new Date(lastTxAt).getTime()) / 3600000;
-    if (hours > 2) return "danger";
-    if (hours > 1) return "warn";
-    return "ok";
-}
-
-function formatTime(dateString: string | null): string {
-    if (!dateString) return "-";
-    const mins = Math.floor((Date.now() - new Date(dateString).getTime()) / 60000);
-    if (mins < 60) return `${mins}m`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}h`;
-    return `${Math.floor(hours / 24)}d`;
 }
 
 export function WalletCard({ wallet }: WalletCardProps) {
@@ -53,8 +37,8 @@ export function WalletCard({ wallet }: WalletCardProps) {
                     </span>
                 </div>
                 <div className="flex items-center justify-between mt-1 text-xs text-zinc-500">
-                    <span className="font-mono">{wallet.address.slice(0, 6)}...{wallet.address.slice(-4)}</span>
-                    <span>{formatTime(wallet.last_tx_at)} ago</span>
+                    <span className="font-mono">{truncateAddress(wallet.address)}</span>
+                    <span>{formatRelativeTime(wallet.last_tx_at)} ago</span>
                 </div>
             </div>
         </Link>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Wallet } from "@/lib/supabase";
+import { formatDateTime } from "@/lib/wallet-utils";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { ArrowLeft, Clock, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
@@ -58,15 +59,6 @@ export default function WalletDetailPage() {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         }
-    };
-
-    const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleString("id-ID", {
-            day: "2-digit",
-            month: "short",
-            hour: "2-digit",
-            minute: "2-digit",
-        });
     };
 
     if (loading) {
@@ -167,7 +159,7 @@ export default function WalletDetailPage() {
                             </div>
                             <div className="font-medium text-gray-900 dark:text-white">
                                 {wallet.last_tx_at
-                                    ? formatDate(wallet.last_tx_at)
+                                    ? formatDateTime(wallet.last_tx_at)
                                     : "No transactions"}
                             </div>
                         </div>
@@ -199,7 +191,7 @@ export default function WalletDetailPage() {
                                 >
                                     <div>
                                         <div className="text-sm text-gray-500">
-                                            {formatDate(item.recorded_at)}
+                                            {formatDateTime(item.recorded_at)}
                                         </div>
                                         {item.tx_hash && (
                                             <div className="text-xs font-mono text-gray-400">

@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { successResponse, errorResponse } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +10,7 @@ export async function GET(request: NextRequest) {
         const cronSecret = process.env.CRON_SECRET;
 
         if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+            return errorResponse('Unauthorized', 401);
         }
 
         // Call the sync endpoint
@@ -24,8 +25,7 @@ export async function GET(request: NextRequest) {
 
         const result = await response.json();
 
-        return NextResponse.json({
-            success: true,
+        return successResponse({
             message: 'Cron job executed',
             syncResult: result,
             timestamp: new Date().toISOString(),
@@ -33,6 +33,6 @@ export async function GET(request: NextRequest) {
 
     } catch (error) {
         console.error('Cron error:', error);
-        return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
+        return errorResponse(String(error));
     }
 }

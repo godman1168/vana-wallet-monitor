@@ -1,3 +1,5 @@
+import { formatJakartaTime } from '@/lib/wallet-utils';
+
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID!;
 
@@ -27,7 +29,7 @@ export async function sendWarningAlert(walletName: string, reason: string): Prom
 
 🔹 Wallet: <b>${walletName}</b>
 🔹 Masalah: ${reason}
-🔹 Waktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}
+🔹 Waktu: ${formatJakartaTime()}
 
 Segera periksa status miner Anda!`;
 
@@ -49,7 +51,7 @@ export async function sendDailySummary(
 ⚠️ Wallet Warning: <b>${warningWallets}</b>
 ━━━━━━━━━━━━━━━━━━
 
-🕐 Waktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}`;
+🕐 Waktu: ${formatJakartaTime()}`;
 
     return sendTelegramMessage(message);
 }
@@ -59,7 +61,7 @@ export async function sendErrorAlert(walletName: string, error: string): Promise
 
 🔹 Wallet: <b>${walletName}</b>
 🔹 Error: ${error}
-🔹 Waktu: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}`;
+🔹 Waktu: ${formatJakartaTime()}`;
 
     return sendTelegramMessage(message);
 }
