@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
+import { successResponse, errorResponse } from '@/lib/api';
 
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || 'fallback-secret');
 
@@ -14,12 +15,12 @@ export async function POST(request: NextRequest) {
         const { username, password } = body;
 
         if (!username || !password) {
-            return NextResponse.json({ success: false, error: 'Username and password required' }, { status: 400 });
+            return errorResponse('Username and password required', 400);
         }
 
         // Validate credentials
         if (username !== ADMIN_USERNAME || !bcrypt.compareSync(password, ADMIN_PASSWORD_HASH)) {
-            return NextResponse.json({ success: false, error: 'Invalid credentials' }, { status: 401 });
+            return errorResponse('Invalid credentials', 401);
         }
 
         // Generate JWT token
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
             .setExpirationTime('24h')
             .sign(JWT_SECRET);
 
-        const response = NextResponse.json({ success: true, token });
+        const response = successResponse({ token });
 
         // Set cookie
         response.cookies.set('auth-token', token, {
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
         return response;
     } catch (error) {
         console.error('Auth error:', error);
-        return NextResponse.json({ success: false, error: 'Authentication failed' }, { status: 500 });
+        return errorResponse('Authentication failed');
     }
 }
 
@@ -52,24 +53,23 @@ export async function GET(request: NextRequest) {
         const token = request.cookies.get('auth-token')?.value;
 
         if (!token) {
-            return NextResponse.json({ success: false, authenticated: false }, { status: 401 });
+            return errorResponse('Unauthorized', 401);
         }
 
         const { payload } = await jwtVerify(token, JWT_SECRET);
 
-        return NextResponse.json({
-            success: true,
+        return successResponse({
             authenticated: true,
             user: { username: payload.username, role: payload.role }
         });
     } catch {
-        return NextResponse.json({ success: false, authenticated: false }, { status: 401 });
+        return errorResponse('Unauthorized', 401);
     }
 }
 
 // Logout
 export async function DELETE() {
-    const response = NextResponse.json({ success: true });
+    const response = successResponse();
     response.cookies.delete('auth-token');
     return response;
 }

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Wallet } from "@/lib/supabase";
+import { calculateTotalBalance, truncateAddress } from "@/lib/wallet-utils";
 import {
     Plus,
     Trash2,
@@ -204,7 +205,7 @@ export default function AdminDashboardPage() {
         );
     }
 
-    const totalBalance = wallets.reduce((sum, w) => sum + (w.balance || 0), 0);
+    const totalBalance = calculateTotalBalance(wallets);
 
     return (
         <div className="min-h-screen bg-gray-900 text-white">
@@ -362,7 +363,7 @@ export default function AdminDashboardPage() {
                                                 />
                                             ) : (
                                                 <span className="font-mono text-sm text-gray-400">
-                                                    {wallet.address.slice(0, 10)}...{wallet.address.slice(-8)}
+                                                    {truncateAddress(wallet.address, 10, 8)}
                                                 </span>
                                             )}
                                         </td>

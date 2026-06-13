@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
 import { getBalance, getTransactions } from '@/lib/blockchain';
 import { sendWarningAlert, sendErrorAlert } from '@/lib/telegram';
+import { successResponse, errorResponse, requireSupabase } from '@/lib/api';
+import { getHoursSinceLastTx } from '@/lib/wallet-utils';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function GET() {
     try {
-        if (!supabaseAdmin) {
-            return NextResponse.json({ success: false, error: 'Database not configured' }, { status: 500 });
-        }
+        const db = requireSupabase();
+        if (db instanceof NextResponse) return db;
 
-        const { data: wallets, error } = await supabaseAdmin
+        const { data: wallets, error } = await db
             .from('wallets')
             .select('*')
             .eq('is_active', true);
@@ -31,7 +31,7 @@ export async function GET() {
                 const lastTx = transactions.length > 0 ? transactions[0] : null;
                 const lastTxAt = lastTx ? new Date(lastTx.timestamp * 1000).toISOString() : wallet.last_tx_at;
 
-                await supabaseAdmin
+                await db
                     .from('wallets')
                     .update({
                         balance,
@@ -40,7 +40,7 @@ export async function GET() {
                     })
                     .eq('id', wallet.id);
 
-                await supabaseAdmin
+                await db
                     .from('balance_history')
                     .insert({
                         wallet_id: wallet.id,
@@ -49,16 +49,12 @@ export async function GET() {
                         tx_amount: lastTx?.value || null,
                     });
 
-                if (lastTxAt) {
-                    const lastTxTime = new Date(lastTxAt);
-                    const hoursSinceLastTx = (now.getTime() - lastTxTime.getTime()) / (1000 * 60 * 60);
-
-                    if (hoursSinceLastTx > 1) {
-                        warnings.push({
-                            wallet: wallet.name,
-                            hours: hoursSinceLastTx.toFixed(1),
-                        });
-                    }
+                const hoursSinceLastTx = getHoursSinceLastTx(lastTxAt);
+                if (hoursSinceLastTx !== null && hoursSinceLastTx > 1) {
+                    warnings.push({
+                        wallet: wallet.name,
+                        hours: hoursSinceLastTx.toFixed(1),
+                    });
                 }
 
                 results.push({
@@ -100,8 +96,7 @@ export async function GET() {
             await sendErrorAlert(err.wallet, err.error);
         }
 
-        return NextResponse.json({
-            success: true,
+        return successResponse({
             synced: results.length,
             warnings: warnings.length,
             errors: errors.length,
@@ -110,6 +105,6 @@ export async function GET() {
 
     } catch (error) {
         console.error('Sync error:', error);
-        return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
+        return errorResponse(String(error));
     }
 }
