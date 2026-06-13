@@ -165,13 +165,20 @@ export default function AdminDashboardPage() {
         }
     };
 
+    const escapeCsvField = (field: string): string => {
+        if (field.includes(",") || field.includes('"') || field.includes("\n") || /^[=+\-@\t\r]/.test(field)) {
+            return `"${field.replace(/"/g, '""')}"`;
+        }
+        return field;
+    };
+
     const exportCSV = () => {
         const headers = ["Name", "Address", "Balance", "Last TX", "Active"];
         const rows = wallets.map((w) => [
-            w.name,
-            w.address,
+            escapeCsvField(w.name),
+            escapeCsvField(w.address),
             w.balance?.toString() || "0",
-            w.last_tx_at || "",
+            escapeCsvField(w.last_tx_at || ""),
             w.is_active ? "Yes" : "No",
         ]);
         const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
