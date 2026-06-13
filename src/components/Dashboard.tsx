@@ -12,17 +12,25 @@ export function Dashboard() {
     const [loading, setLoading] = useState(true);
     const [syncing, setSyncing] = useState(false);
     const [lastUpdate, setLastUpdate] = useState<string>("");
+    const [error, setError] = useState<string | null>(null);
 
     const fetchWallets = async () => {
         try {
             const response = await fetch("/api/wallets");
+            if (!response.ok) {
+                throw new Error(`Server error (${response.status})`);
+            }
             const data = await response.json();
             if (data.success) {
                 setWallets(data.wallets || []);
                 setLastUpdate(new Date().toLocaleTimeString("id-ID"));
+                setError(null);
+            } else {
+                setError(data.error || "Failed to fetch wallets");
             }
         } catch (err) {
-            console.error(err);
+            console.error("Fetch wallets error:", err);
+            setError(err instanceof Error ? err.message : "Network error");
         } finally {
             setLoading(false);
         }
@@ -30,11 +38,20 @@ export function Dashboard() {
 
     const syncWallets = async () => {
         setSyncing(true);
+        setError(null);
         try {
-            await fetch("/api/sync");
+            const response = await fetch("/api/sync");
+            if (!response.ok) {
+                throw new Error(`Sync failed (${response.status})`);
+            }
+            const data = await response.json();
+            if (!data.success) {
+                setError(data.error || "Sync failed");
+            }
             await fetchWallets();
         } catch (err) {
-            console.error(err);
+            console.error("Sync error:", err);
+            setError(err instanceof Error ? err.message : "Sync failed");
         } finally {
             setSyncing(false);
         }
@@ -99,6 +116,13 @@ export function Dashboard() {
             </header>
 
             <div className="max-w-5xl mx-auto px-4 py-4">
+                {/* Error Banner */}
+                {error && (
+                    <div className="mb-4 p-3 bg-red-950/50 border border-red-500/50 rounded-lg text-red-400 text-sm">
+                        {error}
+                    </div>
+                )}
+
                 {/* Stats Bar */}
                 <div className="grid grid-cols-3 gap-3 mb-4">
                     <div className="bg-zinc-900 rounded-xl p-3 border border-zinc-800">

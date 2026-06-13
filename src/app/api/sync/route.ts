@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { getBalance, getTransactions } from '@/lib/blockchain';
+import { getBalance, getTransactions, Transaction } from '@/lib/blockchain';
 import { sendWarningAlert, sendErrorAlert } from '@/lib/telegram';
 
 export const dynamic = 'force-dynamic';
@@ -27,11 +27,19 @@ export async function GET() {
         for (const wallet of wallets || []) {
             try {
                 const balance = await getBalance(wallet.address);
-                const transactions = await getTransactions(wallet.address);
+
+                let transactions: Transaction[];
+                try {
+                    transactions = await getTransactions(wallet.address);
+                } catch (txError) {
+                    console.warn(`Failed to fetch transactions for ${wallet.name}, continuing with balance only:`, txError);
+                    transactions = [];
+                }
+
                 const lastTx = transactions.length > 0 ? transactions[0] : null;
                 const lastTxAt = lastTx ? new Date(lastTx.timestamp * 1000).toISOString() : wallet.last_tx_at;
 
-                await supabaseAdmin
+                const { error: updateError } = await supabaseAdmin
                     .from('wallets')
                     .update({
                         balance,
@@ -40,7 +48,11 @@ export async function GET() {
                     })
                     .eq('id', wallet.id);
 
-                await supabaseAdmin
+                if (updateError) {
+                    console.error(`Failed to update wallet ${wallet.name}:`, updateError);
+                }
+
+                const { error: insertError } = await supabaseAdmin
                     .from('balance_history')
                     .insert({
                         wallet_id: wallet.id,
@@ -48,6 +60,10 @@ export async function GET() {
                         tx_hash: lastTx?.hash || null,
                         tx_amount: lastTx?.value || null,
                     });
+
+                if (insertError) {
+                    console.error(`Failed to insert balance history for ${wallet.name}:`, insertError);
+                }
 
                 if (lastTxAt) {
                     const lastTxTime = new Date(lastTxAt);
@@ -90,14 +106,20 @@ export async function GET() {
                 `• ${w.wallet}: ${w.hours} jam tanpa TX`
             ).join('\n');
 
-            await sendWarningAlert(
+            const warningSent = await sendWarningAlert(
                 `${warnings.length} Wallet`,
                 `Tidak ada transaksi lebih dari 1 jam:\n${warningMessage}`
             );
+            if (!warningSent) {
+                console.error('Failed to send warning alert to Telegram');
+            }
         }
 
         for (const err of errors.slice(0, 3)) {
-            await sendErrorAlert(err.wallet, err.error);
+            const errorSent = await sendErrorAlert(err.wallet, err.error);
+            if (!errorSent) {
+                console.error(`Failed to send error alert for ${err.wallet} to Telegram`);
+            }
         }
 
         return NextResponse.json({
