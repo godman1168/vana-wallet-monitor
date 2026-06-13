@@ -47,19 +47,29 @@ export default function AdminDashboardPage() {
     const fetchWallets = async () => {
         try {
             const response = await fetch("/api/wallets");
+            if (!response.ok) {
+                throw new Error(`Server error (${response.status})`);
+            }
             const data = await response.json();
             if (data.success) {
                 setWallets(data.wallets || []);
+            } else {
+                setMessage({ type: "error", text: data.error || "Failed to fetch wallets" });
             }
         } catch (error) {
             console.error("Fetch error:", error);
+            setMessage({ type: "error", text: error instanceof Error ? error.message : "Failed to load wallets" });
         } finally {
             setLoading(false);
         }
     };
 
     const handleLogout = async () => {
-        await fetch("/api/auth", { method: "DELETE" });
+        try {
+            await fetch("/api/auth", { method: "DELETE" });
+        } catch (error) {
+            console.error("Logout error:", error);
+        }
         router.push("/admin");
     };
 
@@ -154,14 +164,22 @@ export default function AdminDashboardPage() {
 
     const handleToggleActive = async (wallet: Wallet) => {
         try {
-            await fetch("/api/wallets", {
+            const response = await fetch("/api/wallets", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ id: wallet.id, is_active: !wallet.is_active }),
             });
+            if (!response.ok) {
+                throw new Error(`Server error (${response.status})`);
+            }
+            const data = await response.json();
+            if (!data.success) {
+                setMessage({ type: "error", text: data.error || "Failed to toggle wallet" });
+            }
             fetchWallets();
-        } catch {
-            console.error("Toggle error");
+        } catch (error) {
+            console.error("Toggle error:", error);
+            setMessage({ type: "error", text: error instanceof Error ? error.message : "Failed to toggle wallet status" });
         }
     };
 

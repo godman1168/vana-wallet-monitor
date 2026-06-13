@@ -2,6 +2,11 @@ const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID!;
 
 export async function sendTelegramMessage(message: string): Promise<boolean> {
+    if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+        console.warn('Telegram credentials not configured, skipping notification');
+        return false;
+    }
+
     try {
         const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
         const response = await fetch(url, {
@@ -14,8 +19,17 @@ export async function sendTelegramMessage(message: string): Promise<boolean> {
             }),
         });
 
+        if (!response.ok) {
+            const body = await response.text();
+            console.error(`Telegram API error (HTTP ${response.status}):`, body);
+            return false;
+        }
+
         const data = await response.json();
-        return data.ok;
+        if (!data.ok) {
+            console.error('Telegram API returned ok=false:', data.description ?? data);
+        }
+        return data.ok ?? false;
     } catch (error) {
         console.error('Telegram send error:', error);
         return false;

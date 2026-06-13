@@ -22,28 +22,37 @@ export default function WalletDetailPage() {
     const [history, setHistory] = useState<HistoryItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [copied, setCopied] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const walletId = params.id as string;
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                // Fetch wallet
                 const walletRes = await fetch("/api/wallets");
+                if (!walletRes.ok) {
+                    throw new Error(`Failed to load wallets (${walletRes.status})`);
+                }
                 const walletData = await walletRes.json();
                 if (walletData.success) {
                     const found = walletData.wallets.find((w: Wallet) => w.id === walletId);
                     setWallet(found || null);
+                } else {
+                    setError(walletData.error || "Failed to load wallet");
                 }
 
-                // Fetch history
                 const historyRes = await fetch(`/api/history?wallet_id=${walletId}&days=7`);
-                const historyData = await historyRes.json();
-                if (historyData.success) {
-                    setHistory(historyData.history || []);
+                if (!historyRes.ok) {
+                    console.error(`History API returned ${historyRes.status}`);
+                } else {
+                    const historyData = await historyRes.json();
+                    if (historyData.success) {
+                        setHistory(historyData.history || []);
+                    }
                 }
-            } catch (error) {
-                console.error("Fetch error:", error);
+            } catch (err) {
+                console.error("Fetch error:", err);
+                setError(err instanceof Error ? err.message : "Failed to load wallet data");
             } finally {
                 setLoading(false);
             }
@@ -77,12 +86,12 @@ export default function WalletDetailPage() {
         );
     }
 
-    if (!wallet) {
+    if (error || !wallet) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
                 <div className="text-center">
                     <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-                        Wallet not found
+                        {error || "Wallet not found"}
                     </h1>
                     <button
                         onClick={() => router.push("/")}

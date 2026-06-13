@@ -22,7 +22,25 @@ export async function GET(request: NextRequest) {
             headers: { 'Content-Type': 'application/json' },
         });
 
+        if (!response.ok) {
+            console.error(`Sync endpoint returned HTTP ${response.status}`);
+            return NextResponse.json({
+                success: false,
+                error: `Sync failed with HTTP ${response.status}`,
+                timestamp: new Date().toISOString(),
+            }, { status: 502 });
+        }
+
         const result = await response.json();
+
+        if (!result.success) {
+            return NextResponse.json({
+                success: false,
+                error: result.error || 'Sync returned failure',
+                syncResult: result,
+                timestamp: new Date().toISOString(),
+            }, { status: 500 });
+        }
 
         return NextResponse.json({
             success: true,

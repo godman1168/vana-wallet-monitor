@@ -34,27 +34,27 @@ export async function getBalance(address: string): Promise<number> {
 }
 
 export async function getTransactions(address: string): Promise<Transaction[]> {
-    try {
-        const url = `https://vanascan.io/api?module=account&action=tokentx&contractaddress=${CONTRACT_ADDRESS}&address=${address}&page=1&offset=100&sort=desc`;
-        const response = await fetch(url, { next: { revalidate: 60 } });
-        const data = await response.json();
+    const url = `https://vanascan.io/api?module=account&action=tokentx&contractaddress=${CONTRACT_ADDRESS}&address=${address}&page=1&offset=100&sort=desc`;
+    const response = await fetch(url, { next: { revalidate: 60 } });
 
-        if (data.status === '1' && data.result) {
-            return data.result
-                .filter((tx: RawTransaction) => tx.to.toLowerCase() === address.toLowerCase())
-                .map((tx: RawTransaction) => ({
-                    hash: tx.hash,
-                    value: parseFloat(tx.value) / 1e18,
-                    timestamp: parseInt(tx.timeStamp),
-                    from: tx.from,
-                    to: tx.to,
-                }));
-        }
-        return [];
-    } catch (error) {
-        console.error('Error fetching transactions:', error);
-        return [];
+    if (!response.ok) {
+        throw new Error(`Vanascan API returned HTTP ${response.status}`);
     }
+
+    const data = await response.json();
+
+    if (data.status === '1' && data.result) {
+        return data.result
+            .filter((tx: RawTransaction) => tx.to.toLowerCase() === address.toLowerCase())
+            .map((tx: RawTransaction) => ({
+                hash: tx.hash,
+                value: parseFloat(tx.value) / 1e18,
+                timestamp: parseInt(tx.timeStamp),
+                from: tx.from,
+                to: tx.to,
+            }));
+    }
+    return [];
 }
 
 interface Transaction {
